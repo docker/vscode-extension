@@ -2,6 +2,12 @@
 
 All notable changes to the Docker DX extension will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Bake target names starting with `-` are no longer parsed as `docker buildx bake` options when running a Bake CodeLens command, which could grant an entitlement without its confirmation
+
 ## [0.19.1] - 2026-11-19
 
 ### Fixed
