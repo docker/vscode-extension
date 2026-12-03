@@ -41,12 +41,11 @@ function registerCommands(ctx: vscode.ExtensionContext) {
 
     if (commandArgs['call'] === 'print') {
       args.push('--print');
-      args.push(commandArgs['target']);
     } else {
       args.push('--call');
       args.push(commandArgs['call']);
-      args.push(commandArgs['target']);
     }
+    args.push('--', commandArgs['target']);
 
     const task = new vscode.Task(
       { type: 'shell' },
