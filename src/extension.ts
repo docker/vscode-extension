@@ -30,6 +30,89 @@ const BUGSNAG_API_KEY = SECRETS.BUGSNAG_API_KEY;
 
 const errorRegExp = new RegExp('(E[A-Z]+)');
 
+interface BakeTaskDefinition extends vscode.TaskDefinition {
+  type: 'docker-bake';
+  target: string;
+  call: string;
+  cwd?: string;
+}
+
+interface ScoutTaskDefinition extends vscode.TaskDefinition {
+  type: 'docker-scout';
+  image: string;
+}
+
+function createBakeTask(definition: BakeTaskDefinition): vscode.Task {
+  const args = ['buildx', 'bake'];
+
+  if (definition.call === 'print') {
+    args.push('--print');
+  } else {
+    args.push('--call');
+    args.push(definition.call);
+  }
+  args.push('--', definition.target);
+
+  return new vscode.Task(
+    definition,
+    vscode.TaskScope.Workspace,
+    'docker buildx bake',
+    'docker-vscode-extension',
+    new vscode.ShellExecution('docker', args, {
+      cwd: definition.cwd,
+    }),
+  );
+}
+
+function createScoutTask(definition: ScoutTaskDefinition): vscode.Task {
+  const options: vscode.ShellExecutionOptions = {};
+  if (
+    vscode.workspace.workspaceFolders === undefined ||
+    vscode.workspace.workspaceFolders.length === 0
+  ) {
+    options.cwd = homedir();
+  }
+  return new vscode.Task(
+    definition,
+    vscode.TaskScope.Workspace,
+    'docker scout',
+    'docker scout',
+    new vscode.ShellExecution(
+      'docker',
+      ['scout', 'cves', definition.image],
+      options,
+    ),
+  );
+}
+
+function registerTaskProviders(ctx: vscode.ExtensionContext) {
+  ctx.subscriptions.push(
+    vscode.tasks.registerTaskProvider('docker-bake', {
+      provideTasks: () => [],
+      resolveTask(task: vscode.Task): vscode.Task | undefined {
+        const definition = task.definition as BakeTaskDefinition;
+        if (definition.target && definition.call) {
+          return createBakeTask(definition);
+        }
+        return undefined;
+      },
+    }),
+  );
+
+  ctx.subscriptions.push(
+    vscode.tasks.registerTaskProvider('docker-scout', {
+      provideTasks: () => [],
+      resolveTask(task: vscode.Task): vscode.Task | undefined {
+        const definition = task.definition as ScoutTaskDefinition;
+        if (definition.image) {
+          return createScoutTask(definition);
+        }
+        return undefined;
+      },
+    }),
+  );
+}
+
 function registerCommands(ctx: vscode.ExtensionContext) {
   registerCommand(ctx, BakeBuildCommandId, async (commandArgs: any) => {
     const result = await spawnDockerCommand(
@@ -37,26 +120,13 @@ function registerCommands(ctx: vscode.ExtensionContext) {
       ['bake', '--help'],
       "Bake is not available. To access Docker Bake's features, install Docker Desktop.",
     );
-    const args = ['buildx', 'bake'];
-
-    if (commandArgs['call'] === 'print') {
-      args.push('--print');
-    } else {
-      args.push('--call');
-      args.push(commandArgs['call']);
-    }
-    args.push('--', commandArgs['target']);
-
-    const task = new vscode.Task(
-      { type: 'shell' },
-      vscode.TaskScope.Workspace,
-      'docker buildx bake',
-      'docker-vscode-extension',
-      new vscode.ShellExecution('docker', args, {
-        cwd: commandArgs['cwd'],
-      }),
-    );
-    vscode.tasks.executeTask(task);
+    const definition: BakeTaskDefinition = {
+      type: 'docker-bake',
+      target: commandArgs['target'],
+      call: commandArgs['call'],
+      ...(commandArgs['cwd'] !== undefined ? { cwd: commandArgs['cwd'] } : {}),
+    };
+    vscode.tasks.executeTask(createBakeTask(definition));
     return result;
   });
 
@@ -66,25 +136,11 @@ function registerCommands(ctx: vscode.ExtensionContext) {
       [],
       "Docker Scout is not available. To access Docker Scout's features, install Docker Desktop.",
     );
-    const options: vscode.ShellExecutionOptions = {};
-    if (
-      vscode.workspace.workspaceFolders === undefined ||
-      vscode.workspace.workspaceFolders.length === 0
-    ) {
-      options.cwd = homedir();
-    }
-    const task = new vscode.Task(
-      { type: 'shell' },
-      vscode.TaskScope.Workspace,
-      'docker scout',
-      'docker scout',
-      new vscode.ShellExecution(
-        'docker',
-        ['scout', 'cves', args.fullTag],
-        options,
-      ),
-    );
-    vscode.tasks.executeTask(task);
+    const definition: ScoutTaskDefinition = {
+      type: 'docker-scout',
+      image: args.fullTag,
+    };
+    vscode.tasks.executeTask(createScoutTask(definition));
     return result;
   });
 }
@@ -189,6 +245,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   }
 
   await recordVersionTelemetry(composeSetting);
+  registerTaskProviders(ctx);
   registerCommands(ctx);
   listenForOpenedDocuments();
   activateDockerLSP(ctx);

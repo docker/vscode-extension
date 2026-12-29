@@ -2,6 +2,12 @@
 
 All notable changes to the Docker DX extension will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- register `docker-bake` and `docker-scout` task definitions and providers so running Bake CodeLens or Docker Scout tasks no longer logs missing command errors in the Tasks output channel ([#229](https://github.com/docker/vscode-extension/issues/229))
+
 ## [0.19.2] - 2026-12-03
 
 ### Fixed
