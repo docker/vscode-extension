@@ -38,6 +38,41 @@
         "enablement": "(view == dockerImages || view == vscode-containers.views.images) && viewItem == image"
       }
     ],
+    "taskDefinitions": [
+      {
+        "type": "docker-bake",
+        "required": [
+          "target",
+          "call"
+        ],
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "The Bake target to execute."
+          },
+          "call": {
+            "type": "string",
+            "description": "The Bake call method (e.g., build, check, print)."
+          },
+          "cwd": {
+            "type": "string",
+            "description": "The working directory in which to run the Bake command."
+          }
+        }
+      },
+      {
+        "type": "docker-scout",
+        "required": [
+          "image"
+        ],
+        "properties": {
+          "image": {
+            "type": "string",
+            "description": "The Docker image to scan with Docker Scout."
+          }
+        }
+      }
+    ],
     "languages": [
       {
         "id": "dockerbake",
